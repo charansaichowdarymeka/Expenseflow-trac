@@ -102,6 +102,7 @@ dev_dependencies:
 
   # Generates all platform app-icon sizes from assets/icon/*.png
   flutter_launcher_icons: ^0.14.4
+  sqflite_common_ffi: ^2.4.7
 
 flutter_launcher_icons:
   android: true
