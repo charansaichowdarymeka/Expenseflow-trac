@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AppText {
   static Widget heading(String text, {TextStyle? style, TextAlign? textAlign}) =>

@@ -3,10 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import '../db/database_helper.dart';
 import '../services/billing_service.dart';
-import '../services/premium_sync.dart';
 
 class PremiumProvider extends ChangeNotifier {
-  final BillingService _billing = BillingService();
+  final BillingService _billing;
   StreamSubscription<List<PurchaseDetails>>? _subscription;
 
   bool _isPremium = false;
@@ -15,9 +14,12 @@ class PremiumProvider extends ChangeNotifier {
   String? _error;
   ProductDetails? _product;
 
-  PremiumProvider() {
-    _init();
+  PremiumProvider({BillingService? billing}) : _billing = billing ?? BillingService() {
+    ready = _init();
   }
+
+  /// Completes once startup (saved state, billing and the Play re-check) is done.
+  late final Future<void> ready;
 
   // Debug builds always report premium so features can be tested without going
   // through real Play Store billing. Never true in release/profile builds.
@@ -41,6 +43,7 @@ class PremiumProvider extends ChangeNotifier {
       final available = await _billing.isAvailable().timeout(const Duration(seconds: 8), onTimeout: () => false);
       if (available) {
         _product = await _billing.loadProduct().timeout(const Duration(seconds: 8), onTimeout: () => null);
+        await _refreshFromPlay();
       }
     } catch (e) {
       debugPrint('Failed to initialize billing: $e');
@@ -48,6 +51,18 @@ class PremiumProvider extends ChangeNotifier {
       _loading = false;
       notifyListeners();
     }
+  }
+
+  /// Turns premium off once Play no longer reports an active subscription
+  /// (cancelled and expired, refunded, or revoked). Unknown answers are ignored
+  /// so an offline launch never locks a paying user out.
+  Future<void> _refreshFromPlay() async {
+    if (!_isPremium) return;
+    final active = await _billing.hasActiveSubscription().timeout(const Duration(seconds: 8), onTimeout: () => null);
+    if (active != false) return;
+    _isPremium = false;
+    await AppDatabase.instance.setPremiumStatus(active: false);
+    notifyListeners();
   }
 
   Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
@@ -84,33 +99,6 @@ class PremiumProvider extends ChangeNotifier {
       }
 
       await _billing.completePurchase(purchase);
-    }
-  }
-
-  /// Call after sign-in to pick up a premium purchase made from another device.
-  Future<void> syncFromCloud(String uid) async {
-    if (_isPremium) return;
-    try {
-      final active = await getPremiumActiveInCloud(uid);
-      if (active) {
-        _isPremium = true;
-        await AppDatabase.instance.setPremiumStatus(active: true);
-        notifyListeners();
-      }
-    } catch (e) {
-      debugPrint('Failed to check cloud premium status: $e');
-    }
-  }
-
-  /// Call after a purchase completes while signed in, so it carries over to
-  /// other devices on the same account.
-  Future<void> pushToCloud(String uid) async {
-    final saved = await AppDatabase.instance.getPremiumStatus();
-    if (!saved.active || saved.productId == null || saved.purchaseToken == null) return;
-    try {
-      await markPremiumActiveInCloud(uid, productId: saved.productId!, purchaseToken: saved.purchaseToken!);
-    } catch (e) {
-      debugPrint('Failed to sync premium status to cloud: $e');
     }
   }
 
