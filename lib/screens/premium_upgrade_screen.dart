@@ -15,28 +15,7 @@ class PremiumUpgradeScreen extends StatefulWidget {
 }
 
 class _PremiumUpgradeScreenState extends State<PremiumUpgradeScreen> {
-  bool _syncedFromCloud = false;
-
-  Future<void> _maybeSyncFromCloud(BuildContext context) async {
-    if (_syncedFromCloud) return;
-    final auth = context.read<AppAuthProvider>();
-    final uid = auth.user?.uid;
-    if (uid == null) return;
-    _syncedFromCloud = true;
-    await context.read<PremiumProvider>().syncFromCloud(uid);
-  }
-
-  Future<void> _buy(BuildContext context) async {
-    final premium = context.read<PremiumProvider>();
-    final auth = context.read<AppAuthProvider>();
-    final wasPremium = premium.isPremium;
-    await premium.buy();
-    if (!mounted) return;
-    if (!wasPremium && premium.isPremium) {
-      final uid = auth.user?.uid;
-      if (uid != null) await premium.pushToCloud(uid);
-    }
-  }
+  Future<void> _buy(BuildContext context) => context.read<PremiumProvider>().buy();
 
   Future<void> _showUpsell(BuildContext context) {
     return showDialog<void>(
@@ -56,7 +35,6 @@ class _PremiumUpgradeScreenState extends State<PremiumUpgradeScreen> {
     final premium = context.watch<PremiumProvider>();
     final signedIn = auth.configured && auth.user != null;
 
-    _maybeSyncFromCloud(context);
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -105,8 +83,8 @@ class _PremiumUpgradeScreenState extends State<PremiumUpgradeScreen> {
                               padding: const EdgeInsets.only(top: 2),
                               child: AppText.caption(
                                 signedIn
-                                    ? '${auth.user?.email} — your subscription is tied to this account.'
-                                    : 'A subscription is tied to your account, so it carries over between devices.',
+                                    ? '${auth.user?.email} — used for Cloud Sync. Premium follows your Google Play account.'
+                                    : 'Premium follows your Google Play account. Tap Restore purchase on a new device.',
                                 style: TextStyle(color: colors.secondary),
                               ),
                             ),
