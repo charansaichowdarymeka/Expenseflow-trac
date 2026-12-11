@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' hide Split;
+import 'package:material_ui/material_ui.dart' hide Split;
 import 'package:provider/provider.dart';
 import '../db/database_helper.dart';
 import '../models/split.dart';
